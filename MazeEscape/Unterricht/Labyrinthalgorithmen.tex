@@ -1,0 +1,172 @@
+% Übersetzen mit: pdflatex Labyrinthalgorithmen.tex
+\documentclass[a4paper,12pt]{article}
+\usepackage[T1]{fontenc}
+\usepackage{babel}
+\babelprovide[import=de-CH,main]{swissgerman}
+\usepackage[margin=24mm]{geometry}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{0.55em}
+\raggedbottom
+\newcommand{\stufe}[2]{%
+  {\small MazeEscape \hfill Stufe #1 von 3\par}
+  \section*{#2}}
+\newcommand{\befehl}[1]{\texttt{#1}}
+
+\begin{document}
+
+\stufe{1}{Die Wand verfolgen}
+
+Du stehst an einer Kreuzung. Rechts und geradeaus ist der Gang frei.
+Welchen Weg nimmst du, wenn du keine Karte hast? Für die
+\textbf{Rechte-Hand-Regel} ist die Antwort immer dieselbe: rechts.
+Stell dir vor, deine rechte Hand gleitet auf dem Weg am Rand entlang.
+Wo der Rand um eine Ecke biegt, biegst du mit.
+
+\subsection*{Drei Entscheidungen reichen}
+Prüfe zuerst den Gang rechts. Ist er frei, drehe dich nach rechts und
+gehe ein Feld. Ist rechts eine Wand, gehe geradeaus, sofern du kannst.
+Sind beide Wege versperrt, drehe dich nach links und prüfe alles erneut.
+\befehl{RIGHT} meint dabei \emph{deine} rechte Seite. Nach einer Drehung
+ist das eine andere Richtung auf der Karte.
+
+\begin{verbatim}
+WHILE NOT AT_GOAL
+  IF NOT WALL RIGHT
+    TURN RIGHT
+    MOVE
+  ELSE
+    IF NOT WALL FRONT
+      MOVE
+    ELSE
+      TURN LEFT
+    END
+  END
+END
+\end{verbatim}
+
+\subsection*{Warum kommst du so hinaus?}
+Die Gänge in Stufe~1 bilden einen Baum: Zwischen zwei Feldern gibt es
+genau einen Weg ohne Umweg. Führt dich die rechte Hand in einen
+Seitenast, kommst du auf der anderen Seite desselben Gangs wieder
+zurück. An der Kreuzung blickst du nun aus einer anderen Richtung auf
+die Abzweigungen. So folgst du dem Rand weiter, bis du den Ausgang
+erreichst. Die Abstecher in die Seitenäste kosten Schritte: Die Regel
+findet den Ausgang, aber nicht unbedingt den kürzesten Weg.
+
+\textbf{Teste im Schrittmodus:} Vor dir endet eine Sackgasse, auch
+links und rechts sind Wände. Wie oft führt dein Programm \befehl{TURN LEFT}
+aus, bevor es wieder \befehl{MOVE} erreicht? Zeichne nach jeder Drehung
+einen Pfeil für deine Blickrichtung.
+
+\newpage
+\stufe{2}{Pledge: Drehungen zählen}
+
+Stell dir eine freistehende Mauer wie eine Insel vor. Wer die Hand nie
+von ihr löst, kann sie endlos umrunden. In Stufe~2 gibt es solche
+Schleifen. Du startest irgendwo im Innern und suchst eine Öffnung am
+äusseren Rand. \textbf{Pledge} gibt dir eine Regel dafür, wann du eine
+Wand wieder verlassen darfst.
+
+\subsection*{Geradeaus reisen, Hindernisse umrunden}
+Deine Blickrichtung beim Start ist deine \textbf{Vorzugsrichtung}. Sie
+muss nicht zum Ausgang zeigen. Du brauchst keinen Kompass: Eine Zahl,
+die \textbf{Drehbilanz}, merkt sich, wie du von dieser Richtung
+abgewichen bist. Setze sie am Anfang mit \befehl{SET bilanz TO 0} auf null.
+
+\begin{enumerate}
+  \item \textbf{Bei Bilanz null:} Gehe geradeaus. Liegt eine Wand vor
+  dir, drehe dich nach rechts. Das Hindernis liegt jetzt links von dir.
+  Diese erste Rechtsdrehung zählt bereits: \befehl{SET bilanz TO bilanz + 1}.
+  \item \textbf{Bei Bilanz ungleich null:} Folge der Wand mit der
+  \emph{linken} Hand. Ist links frei, drehe nach links und gehe ein
+  Feld. Sonst gehe geradeaus, wenn möglich. Sind links und vorne
+  versperrt, drehe nach rechts und prüfe erneut.
+  \item \textbf{Zähle jede Vierteldrehung:} rechts \(+1\), links \(-1\).
+  Ein Schritt ändert die Zahl nicht. Prüfe nach jeder Runde wieder
+  die Bilanz. Erst bei \emph{genau null} gilt wieder Regel~1.
+\end{enumerate}
+
+\subsection*{Warum reicht die Blickrichtung allein nicht?}
+Lege einen Stift vor dich, mit der Spitze nach Norden. Drehe ihn viermal
+um je eine Vierteldrehung nach rechts:
+
+\begin{center}
+\begin{tabular}{lccccc}
+Rechtsdrehungen & 0 & 1 & 2 & 3 & 4 \\
+\hline
+Blickrichtung & Norden & Osten & Süden & Westen & Norden \\
+Drehbilanz & 0 & 1 & 2 & 3 & 4
+\end{tabular}
+\end{center}
+
+Nach vier Rechtsdrehungen blickst du wieder nach Norden. Deine Bilanz
+ist aber \(+4\): Du hast dich einmal ganz herumgedreht. Würdest du die
+Zahl jetzt auf null setzen, könntest du dich an derselben Stelle immer
+wieder von der Wand lösen und erneut in dieselbe Schleife geraten.
+
+\textbf{Selbsttest:} Du triffst auf eine Wand, drehst rechts, an der
+nächsten Ecke nochmals rechts, dann links. Darfst du die Wand verlassen?
+Rechne nach: \(0+1+1-1=1\). Erst eine weitere Linksdrehung gleicht
+die Bilanz aus.
+
+\newpage
+\stufe{3}{Tiefensuche: hingehen und zurückfinden}
+
+Jetzt liegt das Ziel auf einem Feld \emph{im Innern}. Selbst wenn du
+die ganze Aussenwand entlanggehst, kannst du dieses Feld verpassen.
+Die \textbf{Tiefensuche} probiert einen Weg so weit wie möglich
+aus. Geht es nicht weiter, kehrt sie zur letzten offenen Abzweigung
+zurück. Dafür brauchst du zwei verschiedene Arten von Gedächtnis.
+
+\begin{itemize}
+  \item Eine \textbf{Markierung} auf einem Feld sagt: Hier war ich
+  schon. \befehl{UNVISITED FRONT} ist nur wahr, wenn der Gang nach
+  vorne offen und das Nachbarfeld unmarkiert ist. Vor einer Wand
+  sind \befehl{UNVISITED FRONT} und \befehl{MARKED FRONT} beide falsch.
+  \item Ein \textbf{Stapel} speichert die Rückrichtungen deines
+  aktuellen Wegs. Wie bei einem Stapel Teller nimmst du zuerst
+  herunter, was du zuletzt daraufgelegt hast.
+\end{itemize}
+
+\subsection*{So gehst du vor}
+Markiere das Startfeld mit \befehl{MARK}. Solange du nicht am Ziel
+bist, suche einen offenen Gang zu einem unmarkierten Feld, zum Beispiel
+in der Reihenfolge vorne, rechts, links, hinten.
+
+\textbf{Du findest einen solchen Gang:} Drehe dich zuerst so, dass du
+in den Gang blickst. Jetzt zeigt dein Rücken zum bisherigen Feld.
+\befehl{PUSH BACK} speichert diese Rückrichtung, auch wenn du dich
+später drehst. Gehe mit \befehl{MOVE} hinein und markiere das neue Feld.
+
+\textbf{Kein solcher Gang ist frei:} Mit \befehl{FACE POP} nimmst du
+die letzte Rückrichtung vom Stapel und richtest dich danach aus.
+Erst \befehl{MOVE} bringt dich zurück. Dort prüfst du die Nachbarn
+erneut. Ist der Stapel leer und gibt es keinen neuen Nachbarn, ist
+die Suche fertig: Alle vom Start erreichbaren Felder sind markiert.
+
+\subsection*{Spurensuche auf Papier}
+\begin{minipage}[c]{0.29\linewidth}
+\begin{verbatim}
+A---B---C
+|   |
+D---E---Z
+\end{verbatim}
+\end{minipage}\hfill
+\begin{minipage}[c]{0.66\linewidth}
+Jeder Buchstabe ist ein Feld, jede Linie ein offener Gang. Starte in
+\textbf{A} mit Blick auf \textbf{B}. Das Ziel \textbf{Z} wäre im Spiel
+verdeckt. Zeichne einen Punkt auf jedes Feld, sobald du es markierst.
+\end{minipage}
+
+Du gehst von A über B nach C. In C bleibt nur das markierte B:
+Du gehst zurück. Von B aus entdeckst du E, von E aus zuerst D.
+Warum gehst du von D nicht nach A, obwohl der Gang offen ist?
+Weil A schon markiert ist. Der Stapel führt dich zurück nach E,
+wo nun Z als unbesuchter Nachbar übrig ist.
+
+\textbf{Zum Ausprobieren:} Ändere die Reihenfolge, in der du an E die
+Gänge prüfst. Wie viele Schritte sparst du? Die Tiefensuche findet ein
+erreichbares Ziel zuverlässig, aber nicht unbedingt auf dem kürzesten Weg.
+
+\end{document}
