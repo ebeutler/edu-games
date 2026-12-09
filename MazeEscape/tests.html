@@ -325,6 +325,33 @@
 			assert(Game.parse("MARK\nPUSH BACK\nFACE POP", 3).length === 4, "Stage 3 memory commands did not compile");
 			messages.push("PASS: Stage 3 memory commands are stage-restricted");
 
+			const markedDirections = { FRONT: 0, RIGHT: 1, BACK: 2, LEFT: 3 };
+			Object.keys(markedDirections).forEach(function (relative) {
+				[
+					{ wall: false, marked: false, boundary: false, expected: false },
+					{ wall: false, marked: true, boundary: false, expected: true },
+					{ wall: true, marked: true, boundary: false, expected: false },
+					{ wall: true, marked: false, boundary: false, expected: false },
+					{ wall: true, marked: false, boundary: true, expected: false },
+					{ wall: false, marked: false, boundary: true, expected: false }
+				].forEach(function (scenario) {
+					[false, true].forEach(function (negate) {
+						const world = Game.createWorld({
+							size: 3, stage: 3, cells: new Array(9).fill(15),
+							start: { x: 1, y: scenario.boundary ? 0 : 1, direction: (4 - markedDirections[relative]) % 4 }
+						});
+						if (!scenario.wall) { world.maze.cells[world.player.y * 3 + 1] &= ~Game.constants.WALLS[0]; }
+						if (scenario.marked) { world.marked.add(1); }
+						const source = "SET result TO 0\nIF " + (negate ? "NOT " : "") + "MARKED " + relative + "\n  SET result TO 1\nEND";
+						const runner = Game.createRunner(Game.parse(source, 3), world);
+						while (!runner.complete) { runner.step(); }
+						assert(runner.variables.RESULT === Number(negate ? !scenario.expected : scenario.expected),
+							"MARKED " + relative + " misread a wall, boundary, or neighboring mark: " + JSON.stringify(scenario));
+					});
+				});
+			});
+			messages.push("PASS: MARKED checks only reachable marked neighbors in every relative direction, including NOT");
+
 			let parseError;
 			try { Game.parse("FLY"); } catch (error) { parseError = error; }
 			assert(parseError && parseError.code === "UNKNOWN_COMMAND" && parseError.line === 1, "unknown command error is incorrect");

@@ -585,7 +585,7 @@
 			result = hasWall(world, condition.relative);
 		} else if (condition.type === "MARKED") {
 			const markedIndex = neighborIndex(world, condition.relative);
-			result = markedIndex < 0 || world.marked.has(markedIndex);
+			result = !hasWall(world, condition.relative) && markedIndex >= 0 && world.marked.has(markedIndex);
 		} else if (condition.type === "UNVISITED") {
 			const unvisitedIndex = neighborIndex(world, condition.relative);
 			result = !hasWall(world, condition.relative) && unvisitedIndex >= 0 && !world.marked.has(unvisitedIndex);
